@@ -29,8 +29,8 @@ def ed25519_to_wg(raw_sk: bytes) -> str:
 
 async def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else "dist"
-    s = Session(appversion="linux-vpn@4.21.0",
-            user_agent="ProtonVPN/4.21.0 (Linux; Ubuntu/24.04)")
+    s = Session(appversion="linux-vpn-gui@6.1.2+x86-64",
+            user_agent="ProtonVPN/6.1.2 (Linux; Ubuntu/24.04)")
 
 
 
