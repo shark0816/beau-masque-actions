@@ -37,7 +37,7 @@ def latest_client_version() -> str:
         return pinned
     try:
         req = urllib.request.Request(
-            VERSIONS_URL, headers={"User-Agent": "beau-masque-actions"})
+            VERSIONS_URL, headers={"User-Agent": "warp-masque-actions"})
         with urllib.request.urlopen(req, timeout=10) as resp:
             text = resp.read().decode("utf-8", "replace")
         # versions.yml 第一项就是最新版，形如 "version: 6.3.0"
