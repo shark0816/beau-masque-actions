@@ -42,11 +42,13 @@ jobs:
           python3 scripts/gen_proton.py dist
 
       - name: 推送到 Worker
+        id: push
         env:
           URL: ${{ secrets.WORKER_PUSH_URL }}
         run: |
           set -euo pipefail
           if [ -z "${URL:-}" ]; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "没配 WORKER_PUSH_URL，跳过推送。凭据在 artifact 里，可手动粘贴。"
             exit 0
           fi
@@ -57,6 +59,7 @@ jobs:
           cat /tmp/resp.json; echo
           # 404 = 令牌不对（故意不区分"路径不存在"和"没权限"）
           [ "$CODE" = "200" ] || { echo "推送失败"; exit 1; }
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       - name: 摘要
         if: always()
@@ -68,11 +71,12 @@ jobs:
               if [ -n "${{ secrets.WORKER_PUSH_URL }}" ]; then
                 echo '已自动推送到 Worker，配置随即更新。'
               else
-                echo '没配推送地址，复制下面这段粘贴到 Worker 管理页：'
+                # blob 是凭据，绝不打印到 Summary：公开仓库的运行记录
+                # 任何登录 GitHub 的人都能看。手动模式只能去 artifact 里取，
+                # 取完请删除本次运行记录，并尽快配好 WORKER_PUSH_URL。
+                echo '没配推送地址，凭据在下面的 artifact 里，下载后粘贴到 Worker 管理页。'
                 echo
-                echo '```'
-                cat dist/proton-blob.txt
-                echo '```'
+                echo '注意：公开仓库的 artifact 任何登录 GitHub 的人都能下载，取走后请删除本次运行记录。'
               fi
               echo
               echo '证书 7 天有效，本流水线每 3 天自动跑一次，不用手动管。'
@@ -81,11 +85,14 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # 只在没配推送地址、需要手动粘贴时才上传 artifact。
+      # 推送成功后绝不上传：公开仓库的 artifact 任何登录 GitHub 的人都能下载，
+      # 里面是带私钥的凭据。推送失败时也不上传，重跑即可。
       - name: 上传 artifact
-        if: success()
+        if: success() && steps.push.outputs.pushed == 'false'
         uses: actions/upload-artifact@v6
         with:
           name: proton-blob
           path: dist/proton-blob.txt
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
