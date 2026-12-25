@@ -33,11 +33,13 @@ jobs:
           python3 scripts/gen_wind.py dist
 
       - name: 推送到 Worker
+        id: push
         env:
           URL: ${{ secrets.WORKER_PUSH_URL }}
         run: |
           set -euo pipefail
           if [ -z "${URL:-}" ]; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "没配 WORKER_PUSH_URL，跳过推送。账号在 artifact 里，可手动粘贴。"
             exit 0
           fi
@@ -47,9 +49,13 @@ jobs:
           echo "HTTP $CODE"
           cat /tmp/resp.json; echo
           [ "$CODE" = "200" ] || { echo "推送失败"; exit 1; }
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
+      # 只在没配推送地址、需要手动粘贴时才上传 artifact。
+      # 推送成功后绝不上传：公开仓库的 artifact 任何登录 GitHub 的人都能下载，
+      # 里面是账号凭据。推送失败时也不上传，重跑即可。
       - name: 上传 artifact
-        if: always()
+        if: always() && steps.push.outputs.pushed == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: wind-account
@@ -64,14 +70,15 @@ jobs:
             echo '## Windscribe 账号'
             echo
             if [ -s dist/wind-account.json ]; then
-              UID_=$(jq -r .userId dist/wind-account.json)
               GB=$(jq -r '.trafficMax/1073741824|floor*100/100' dist/wind-account.json)
-              echo "账号 \`$UID_\`，额度 ${GB} GB"
+              echo "额度 ${GB} GB"
               echo
               if [ -n "${{ secrets.WORKER_PUSH_URL }}" ]; then
                 echo '已推送到 Worker，订阅里会出现 Windscribe 线路。'
               else
                 echo '没配 `WORKER_PUSH_URL`，账号在下面的 artifact 里。'
+                echo
+                echo '注意：公开仓库的 artifact 任何登录 GitHub 的人都能下载，取走后请删除本次运行记录。'
               fi
             else
               echo '开户没成功。多半是这台 runner 的 IP 被用过了，重跑一次就行。'
